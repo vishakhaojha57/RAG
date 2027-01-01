@@ -17,8 +17,9 @@ TENANT_ID = os.getenv("TENANT_ID")
 
 def load_documents(docs_dir: Path) -> dict[str, str]:
     """Read every Markdown file in docs_dir and return {file name: text}."""
+    # it will find all the md files of folder
     docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(docs_dir.glob("*.md"))}
-    if not docs:
+    if not docs:  
         raise ValueError(f"No .md files found in {docs_dir}")
     return docs
 
@@ -57,7 +58,6 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     vectors = []
     for i in range(0, len(texts), 50):
-        # one Content per text, otherwise we get a single combined vector
         batch = [types.Content(parts=[types.Part(text=t)]) for t in texts[i:i + 50]]
         result = client.models.embed_content(
             model=EMBED_MODEL,
@@ -76,12 +76,13 @@ def ingest(docs_dir: Path) -> int:
     for source, doc in load_documents(docs_dir).items():
         before = len(rows)
         for chunk in chunk_text(doc):
-            rows.append({"tenant": TENANT_ID, "source": source, "content": chunk})
+            rows.append({"tenant": TENANT_ID, "source": source,
+                         "section": "", "content": chunk}) 
         print(f"{source}: {len(rows) - before} chunks")
 
 
   
-    vectors = embed_texts([f"title: {r['section']} | text: {r['content']}" for r in rows])
+    vectors = embed_texts([f"title: {r['source']} | text: {r['content']}" for r in rows])  
     for row, vector in zip(rows, vectors):
         row["embedding"] = str(list(vector))
 
